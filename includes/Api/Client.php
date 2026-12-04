@@ -217,6 +217,22 @@ final class Client {
 	}
 
 	/**
+	 * Swap this store's connection credential for a new one, authenticated by the
+	 * current one. The old credential stops working the moment Oyster answers, so
+	 * the caller must store what comes back before anything else uses it.
+	 *
+	 * @return array<string, mixed> { data: { platform, connection_token } }
+	 * @throws Api_Exception
+	 */
+	public function rotate_connection( string $bearer ): array {
+		return $this->request(
+			'POST',
+			'/api/v1/integrations/woocommerce/connect/rotate',
+			array( 'bearer' => $bearer )
+		);
+	}
+
+	/**
 	 * Upsert a batch of catalog rows (one per purchasable WooCommerce unit —
 	 * see Sync\Product_Mapper). A 207 response (partial per-row failures) still
 	 * decodes normally here; the caller inspects `data.failed`/`failed_items`.
