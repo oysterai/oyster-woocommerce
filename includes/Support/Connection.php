@@ -106,6 +106,23 @@ final class Connection {
 		$this->write( $record );
 	}
 
+	public function key_rotated_at(): int {
+		return (int) ( $this->raw()['key_rotated_at'] ?? 0 );
+	}
+
+	/**
+	 * Swap the stored credential and leave the rest of the binding alone, so a
+	 * rotated store keeps its vendor, widget config and connected date.
+	 */
+	public function replace_bearer( string $bearer ): void {
+		$current = $this->raw();
+
+		$current['bearer_enc']     = Crypto::encrypt( $bearer );
+		$current['key_rotated_at'] = time();
+
+		$this->write( $current );
+	}
+
 	/**
 	 * Merge non-secret display fields onto an existing connection — used to
 	 * refresh widget config (color/logo/types) without re-authenticating.

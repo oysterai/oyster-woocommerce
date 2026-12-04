@@ -14,6 +14,7 @@ use Oyster\Woo\Api\Client;
 use Oyster\Woo\Support\Business_Choice;
 use Oyster\Woo\Support\Connection;
 use Oyster\Woo\Support\Dashboard_Link;
+use Oyster\Woo\Support\Key_Rotation;
 use Oyster\Woo\Webhooks\Registrar;
 use Oyster\Woo\Webhooks\Receiver;
 use Oyster\Woo\Webhooks\Webhook_Secret;
@@ -61,6 +62,7 @@ final class Connect_Screen {
 		add_action( 'admin_post_oyster_woo_resend', array( $this, 'handle_resend' ) );
 		add_action( 'admin_post_oyster_woo_cancel_connect', array( $this, 'handle_cancel' ) );
 		add_action( 'admin_post_oyster_woo_disconnect', array( $this, 'handle_disconnect' ) );
+		add_action( 'admin_post_oyster_woo_rotate_key', array( $this, 'handle_rotate_key' ) );
 		add_action( 'admin_notices', array( $this, 'render_notice' ) );
 	}
 
@@ -318,6 +320,18 @@ final class Connect_Screen {
 		$this->redirect_back( 'disconnected' );
 	}
 
+	public function handle_rotate_key(): void {
+		$this->guard( 'oyster_woo_rotate_key' );
+
+		$failure = ( new Key_Rotation( $this->connection, $this->client ) )->rotate();
+
+		if ( '' !== $failure ) {
+			$this->redirect_back( 'error', $failure );
+		}
+
+		$this->redirect_back( 'key_rotated' );
+	}
+
 	/*
 	 * -----------------------------------------------------------------------
 	 * Views
@@ -452,7 +466,9 @@ final class Connect_Screen {
 
 		echo '</p>';
 
-		// Disconnect — its own form so the destructive action carries its own nonce.
+		$this->render_key_rotation();
+
+		// Its own form so the destructive action carries its own nonce.
 		echo '<hr style="margin:20px 0;border:none;border-top:1px solid #f0f0f1;">';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="oyster_woo_disconnect">';
@@ -464,6 +480,33 @@ final class Connect_Screen {
 		echo '</form>';
 
 		echo '</div>';
+	}
+
+	private function render_key_rotation(): void {
+		echo '<hr style="margin:20px 0;border:none;border-top:1px solid #f0f0f1;">';
+		printf( '<h3 style="margin:0 0 4px;">%s</h3>', esc_html__( 'Connection key', 'oyster-woocommerce' ) );
+		printf(
+			'<p class="description">%s</p>',
+			esc_html__( 'This store signs in to Oyster with its own key. Rotate it if you think it has leaked: the current key stops working and this store switches to a new one, without disconnecting.', 'oyster-woocommerce' )
+		);
+
+		$rotated_at = $this->connection->key_rotated_at();
+		if ( $rotated_at > 0 ) {
+			printf(
+				'<p class="description">%s %s</p>',
+				esc_html__( 'Last rotated', 'oyster-woocommerce' ),
+				esc_html( human_time_diff( $rotated_at ) . ' ' . __( 'ago', 'oyster-woocommerce' ) )
+			);
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:8px;">';
+		echo '<input type="hidden" name="action" value="oyster_woo_rotate_key">';
+		wp_nonce_field( 'oyster_woo_rotate_key' );
+		printf(
+			'<button type="submit" class="button">%s</button>',
+			esc_html__( 'Rotate connection key', 'oyster-woocommerce' )
+		);
+		echo '</form>';
 	}
 
 	/**
@@ -668,6 +711,7 @@ final class Connect_Screen {
 			'code_sent'    => array( 'success', __( 'We emailed you a code. Enter it below to finish connecting.', 'oyster-woocommerce' ) ),
 			'choose_business' => array( 'info', __( 'Choose which of your businesses this store belongs to.', 'oyster-woocommerce' ) ),
 			'cancelled'    => array( 'success', __( 'Connection cancelled.', 'oyster-woocommerce' ) ),
+			'key_rotated'  => array( 'success', __( 'Connection key rotated. The previous key no longer works.', 'oyster-woocommerce' ) ),
 			'error'        => array( 'error', (string) ( $notice['detail'] ?? __( 'Something went wrong.', 'oyster-woocommerce' ) ) ),
 		);
 
