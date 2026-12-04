@@ -303,11 +303,9 @@ final class Connect_Screen {
 			try {
 				$this->client->disconnect_store( $bearer );
 			} catch ( Api_Exception $e ) {
-				// Deliberately not fatal. Someone disconnecting wants this store
-				// disconnected, and refusing because Oyster was unreachable would
-				// strand them with no way to finish. The local binding goes either
-				// way; an orphaned credential can be revoked from the Oyster
-				// dashboard, where it is listed.
+				// Not fatal: refusing because Oyster was unreachable would strand
+				// someone who wants this store disconnected. An orphaned credential
+				// is retired the next time a store connects to this Oyster account.
 				$this->log( 'disconnect failed remotely, clearing locally anyway: ' . $e->user_message() );
 			}
 		}
