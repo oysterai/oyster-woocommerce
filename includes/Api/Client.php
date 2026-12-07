@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace Oyster\Woo\Api;
 
+use Oyster\Woo\Support\Connection;
 use Oyster\Woo\Support\Url_Guard;
 
 defined( 'ABSPATH' ) || exit;
@@ -489,11 +490,29 @@ final class Client {
 		$parsed = '' !== $raw ? json_decode( $raw, true ) : null;
 		$body   = is_array( $parsed ) ? $parsed : array();
 
+		if ( ! empty( $options['bearer'] ) ) {
+			$this->record_key_health( (string) $options['bearer'], $status );
+		}
+
 		if ( $status < 200 || $status >= 300 ) {
 			throw new Api_Exception( $status, null === $parsed ? $raw : $parsed );
 		}
 
 		return $body;
+	}
+
+	/**
+	 * A store whose key was revoked or rotated elsewhere otherwise fails only in logs, so the
+	 * admin is told once Oyster refuses the stored key, and the warning lifts when it works again.
+	 */
+	private function record_key_health( string $bearer, int $status ): void {
+		$connection = new Connection();
+
+		if ( 401 === $status ) {
+			$connection->note_bearer_rejected( $bearer );
+		} elseif ( $status >= 200 && $status < 300 ) {
+			$connection->note_bearer_accepted( $bearer );
+		}
 	}
 
 	/**

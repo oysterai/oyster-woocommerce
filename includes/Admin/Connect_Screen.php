@@ -64,6 +64,7 @@ final class Connect_Screen {
 		add_action( 'admin_post_oyster_woo_disconnect', array( $this, 'handle_disconnect' ) );
 		add_action( 'admin_post_oyster_woo_rotate_key', array( $this, 'handle_rotate_key' ) );
 		add_action( 'admin_notices', array( $this, 'render_notice' ) );
+		add_action( 'admin_notices', array( $this, 'render_rejected_key_notice' ) );
 	}
 
 	/*
@@ -429,11 +430,21 @@ final class Connect_Screen {
 
 		echo '<div class="oyster-card" style="max-width:640px;background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:24px;margin-top:16px;">';
 
+		$rejected = $this->connection->key_rejected_at() > 0;
+
 		printf(
-			'<p style="font-size:14px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%%;background:#00a32a;margin-right:8px;"></span>%s <strong>%s</strong></p>',
-			esc_html__( 'Connected to Oyster vendor', 'oyster-woocommerce' ),
+			'<p style="font-size:14px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%%;background:%s;margin-right:8px;"></span>%s <strong>%s</strong></p>',
+			$rejected ? '#d63638' : '#00a32a',
+			esc_html( $rejected ? __( 'Oyster no longer accepts this store\'s key for', 'oyster-woocommerce' ) : __( 'Connected to Oyster vendor', 'oyster-woocommerce' ) ),
 			esc_html( '' !== $name ? $name : __( '(unnamed vendor)', 'oyster-woocommerce' ) )
 		);
+
+		if ( $rejected ) {
+			printf(
+				'<div class="notice notice-error inline"><p>%s</p></div>',
+				esc_html__( 'The connection key was revoked or rotated somewhere else. Disconnect below, then connect again to get a new key.', 'oyster-woocommerce' )
+			);
+		}
 
 		if ( $connected_at > 0 ) {
 			printf(
@@ -687,6 +698,29 @@ final class Connect_Screen {
 			esc_attr( $name ),
 			'password' === $type ? 'current-password' : 'off',
 			$required ? 'required' : ''
+		);
+	}
+
+	/**
+	 * Shown across wp-admin because nothing else signals it: catalog sync, scan payments and
+	 * order attribution all stop quietly once Oyster refuses the key.
+	 */
+	public function render_rejected_key_notice(): void {
+		if ( ! current_user_can( Menu::CAPABILITY ) || ! $this->connection->is_connected() || 0 === $this->connection->key_rejected_at() ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+		if ( $screen && false !== strpos( (string) $screen->id, Menu::PARENT_SLUG ) ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-error"><p><strong>%s</strong> %s <a href="%s">%s</a></p></div>',
+			esc_html__( 'Oyster for WooCommerce is cut off.', 'oyster-woocommerce' ),
+			esc_html__( 'Oyster no longer accepts this store\'s connection key, so catalog sync, scan payments and order attribution have stopped.', 'oyster-woocommerce' ),
+			esc_url( admin_url( 'admin.php?page=' . Menu::PARENT_SLUG ) ),
+			esc_html__( 'Connect again', 'oyster-woocommerce' )
 		);
 	}
 

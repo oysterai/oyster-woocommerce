@@ -106,6 +106,35 @@ final class Connection {
 		$this->write( $record );
 	}
 
+	/** When Oyster started refusing this store's key, or 0 while it is accepted. */
+	public function key_rejected_at(): int {
+		return (int) ( $this->raw()['key_rejected_at'] ?? 0 );
+	}
+
+	/**
+	 * Only the stored key counts: a login session or a just-replaced key failing says
+	 * nothing about whether this store is still connected.
+	 */
+	public function note_bearer_rejected( string $bearer ): void {
+		$current = $this->raw();
+		if ( ! empty( $current['key_rejected_at'] ) || $bearer !== $this->bearer() ) {
+			return;
+		}
+
+		$current['key_rejected_at'] = time();
+		$this->write( $current );
+	}
+
+	public function note_bearer_accepted( string $bearer ): void {
+		$current = $this->raw();
+		if ( empty( $current['key_rejected_at'] ) || $bearer !== $this->bearer() ) {
+			return;
+		}
+
+		unset( $current['key_rejected_at'] );
+		$this->write( $current );
+	}
+
 	public function key_rotated_at(): int {
 		return (int) ( $this->raw()['key_rotated_at'] ?? 0 );
 	}
@@ -119,6 +148,7 @@ final class Connection {
 
 		$current['bearer_enc']     = Crypto::encrypt( $bearer );
 		$current['key_rotated_at'] = time();
+		unset( $current['key_rejected_at'] );
 
 		$this->write( $current );
 	}
