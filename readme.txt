@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 8.1
 WC requires at least: 8.0
 WC tested up to: 11.1
-Stable tag: 0.26.0
+Stable tag: 0.27.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -126,6 +126,16 @@ internet, which a local or password-protected staging site usually is not. The
 Connect screen shows when the last event arrived.
 
 == Changelog ==
+
+= 0.27.0 =
+* **Rotate connection key.** The Connection screen has a Rotate connection key button.
+  If you think the store's key has leaked, replace it without disconnecting: Oyster
+  retires the current key and gives the store a new one in the same step. Your widget
+  settings and connection stay as they are.
+* **Warning when Oyster stops accepting the key.** If the store's key is revoked or
+  rotated somewhere else, wp-admin now shows an error notice and the Connection screen
+  turns red with how to reconnect. Before, it kept showing "Connected" while catalog
+  sync, scan payments and order attribution failed silently.
 
 = 0.26.0 =
 * **Routine discount.** Reward shoppers who buy more of the routine Oyster recommends
