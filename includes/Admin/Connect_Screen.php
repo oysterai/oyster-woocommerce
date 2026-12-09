@@ -14,6 +14,7 @@ use Oyster\Woo\Api\Client;
 use Oyster\Woo\Support\Business_Choice;
 use Oyster\Woo\Support\Connection;
 use Oyster\Woo\Support\Dashboard_Link;
+use Oyster\Woo\Support\Key_Rotation;
 use Oyster\Woo\Webhooks\Registrar;
 use Oyster\Woo\Webhooks\Receiver;
 use Oyster\Woo\Webhooks\Webhook_Secret;
@@ -61,7 +62,9 @@ final class Connect_Screen {
 		add_action( 'admin_post_oyster_woo_resend', array( $this, 'handle_resend' ) );
 		add_action( 'admin_post_oyster_woo_cancel_connect', array( $this, 'handle_cancel' ) );
 		add_action( 'admin_post_oyster_woo_disconnect', array( $this, 'handle_disconnect' ) );
+		add_action( 'admin_post_oyster_woo_rotate_key', array( $this, 'handle_rotate_key' ) );
 		add_action( 'admin_notices', array( $this, 'render_notice' ) );
+		add_action( 'admin_notices', array( $this, 'render_rejected_key_notice' ) );
 	}
 
 	/*
@@ -301,11 +304,9 @@ final class Connect_Screen {
 			try {
 				$this->client->disconnect_store( $bearer );
 			} catch ( Api_Exception $e ) {
-				// Deliberately not fatal. Someone disconnecting wants this store
-				// disconnected, and refusing because Oyster was unreachable would
-				// strand them with no way to finish. The local binding goes either
-				// way; an orphaned credential can be revoked from the Oyster
-				// dashboard, where it is listed.
+				// Not fatal: refusing because Oyster was unreachable would strand
+				// someone who wants this store disconnected. An orphaned credential
+				// is retired the next time a store connects to this Oyster account.
 				$this->log( 'disconnect failed remotely, clearing locally anyway: ' . $e->user_message() );
 			}
 		}
@@ -316,6 +317,18 @@ final class Connect_Screen {
 		$this->connection->clear();
 		$this->forget_pending();
 		$this->redirect_back( 'disconnected' );
+	}
+
+	public function handle_rotate_key(): void {
+		$this->guard( 'oyster_woo_rotate_key' );
+
+		$failure = ( new Key_Rotation( $this->connection, $this->client ) )->rotate();
+
+		if ( '' !== $failure ) {
+			$this->redirect_back( 'error', $failure );
+		}
+
+		$this->redirect_back( 'key_rotated' );
 	}
 
 	/*
@@ -417,11 +430,21 @@ final class Connect_Screen {
 
 		echo '<div class="oyster-card" style="max-width:640px;background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:24px;margin-top:16px;">';
 
+		$rejected = $this->connection->key_rejected_at() > 0;
+
 		printf(
-			'<p style="font-size:14px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%%;background:#00a32a;margin-right:8px;"></span>%s <strong>%s</strong></p>',
-			esc_html__( 'Connected to Oyster vendor', 'oyster-woocommerce' ),
+			'<p style="font-size:14px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%%;background:%s;margin-right:8px;"></span>%s <strong>%s</strong></p>',
+			$rejected ? '#d63638' : '#00a32a',
+			esc_html( $rejected ? __( 'Oyster no longer accepts this store\'s key for', 'oyster-woocommerce' ) : __( 'Connected to Oyster vendor', 'oyster-woocommerce' ) ),
 			esc_html( '' !== $name ? $name : __( '(unnamed vendor)', 'oyster-woocommerce' ) )
 		);
+
+		if ( $rejected ) {
+			printf(
+				'<div class="notice notice-error inline"><p>%s</p></div>',
+				esc_html__( 'The connection key was revoked or rotated somewhere else. Disconnect below, then connect again to get a new key.', 'oyster-woocommerce' )
+			);
+		}
 
 		if ( $connected_at > 0 ) {
 			printf(
@@ -452,7 +475,9 @@ final class Connect_Screen {
 
 		echo '</p>';
 
-		// Disconnect — its own form so the destructive action carries its own nonce.
+		$this->render_key_rotation();
+
+		// Its own form so the destructive action carries its own nonce.
 		echo '<hr style="margin:20px 0;border:none;border-top:1px solid #f0f0f1;">';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="oyster_woo_disconnect">';
@@ -464,6 +489,33 @@ final class Connect_Screen {
 		echo '</form>';
 
 		echo '</div>';
+	}
+
+	private function render_key_rotation(): void {
+		echo '<hr style="margin:20px 0;border:none;border-top:1px solid #f0f0f1;">';
+		printf( '<h3 style="margin:0 0 4px;">%s</h3>', esc_html__( 'Connection key', 'oyster-woocommerce' ) );
+		printf(
+			'<p class="description">%s</p>',
+			esc_html__( 'This store signs in to Oyster with its own key. Rotate it if you think it has leaked: the current key stops working and this store switches to a new one, without disconnecting.', 'oyster-woocommerce' )
+		);
+
+		$rotated_at = $this->connection->key_rotated_at();
+		if ( $rotated_at > 0 ) {
+			printf(
+				'<p class="description">%s %s</p>',
+				esc_html__( 'Last rotated', 'oyster-woocommerce' ),
+				esc_html( human_time_diff( $rotated_at ) . ' ' . __( 'ago', 'oyster-woocommerce' ) )
+			);
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:8px;">';
+		echo '<input type="hidden" name="action" value="oyster_woo_rotate_key">';
+		wp_nonce_field( 'oyster_woo_rotate_key' );
+		printf(
+			'<button type="submit" class="button">%s</button>',
+			esc_html__( 'Rotate connection key', 'oyster-woocommerce' )
+		);
+		echo '</form>';
 	}
 
 	/**
@@ -649,6 +701,29 @@ final class Connect_Screen {
 		);
 	}
 
+	/**
+	 * Shown across wp-admin because nothing else signals it: catalog sync, scan payments and
+	 * order attribution all stop quietly once Oyster refuses the key.
+	 */
+	public function render_rejected_key_notice(): void {
+		if ( ! current_user_can( Menu::CAPABILITY ) || ! $this->connection->is_connected() || 0 === $this->connection->key_rejected_at() ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+		if ( $screen && false !== strpos( (string) $screen->id, Menu::PARENT_SLUG ) ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-error"><p><strong>%s</strong> %s <a href="%s">%s</a></p></div>',
+			esc_html__( 'Oyster for WooCommerce is cut off.', 'oyster-woocommerce' ),
+			esc_html__( 'Oyster no longer accepts this store\'s connection key, so catalog sync, scan payments and order attribution have stopped.', 'oyster-woocommerce' ),
+			esc_url( admin_url( 'admin.php?page=' . Menu::PARENT_SLUG ) ),
+			esc_html__( 'Connect again', 'oyster-woocommerce' )
+		);
+	}
+
 	public function render_notice(): void {
 		$screen = get_current_screen();
 		if ( ! $screen || false === strpos( (string) $screen->id, Menu::PARENT_SLUG ) ) {
@@ -668,6 +743,7 @@ final class Connect_Screen {
 			'code_sent'    => array( 'success', __( 'We emailed you a code. Enter it below to finish connecting.', 'oyster-woocommerce' ) ),
 			'choose_business' => array( 'info', __( 'Choose which of your businesses this store belongs to.', 'oyster-woocommerce' ) ),
 			'cancelled'    => array( 'success', __( 'Connection cancelled.', 'oyster-woocommerce' ) ),
+			'key_rotated'  => array( 'success', __( 'Connection key rotated. The previous key no longer works.', 'oyster-woocommerce' ) ),
 			'error'        => array( 'error', (string) ( $notice['detail'] ?? __( 'Something went wrong.', 'oyster-woocommerce' ) ) ),
 		);
 
