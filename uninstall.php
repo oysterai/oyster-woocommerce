@@ -56,9 +56,8 @@ $oyster_woo_retire_credential = static function (): void {
 	// validated rather than trusted — this call carries a credential.
 	$base_url = \Oyster\Woo\Support\Url_Guard::resolve( 'OYSTER_WOO_API_BASE_URL', 'https://api.oysterskin.com' );
 
-	// Short timeout: someone is waiting on a plugin deletion, and an
-	// unreachable API must not hold the screen. An orphaned credential can
-	// still be retired from the Oyster dashboard, where it is listed.
+	// Short timeout: someone is waiting on a plugin deletion. An orphaned
+	// credential is retired the next time a store connects to this Oyster account.
 	wp_remote_request(
 		rtrim( $base_url, '/' ) . '/api/v1/integrations/woocommerce/connect',
 		array(
