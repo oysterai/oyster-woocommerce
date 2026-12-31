@@ -311,6 +311,8 @@ final class RoutineOfferTest extends WP_UnitTestCase {
 
 		self::assertCount( 1, $this->order_reports );
 		self::assertEqualsWithDelta( 56.0, $this->order_reports[0]['total'], 0.001 );
+		$titles = array_column( $this->order_reports[0]['line_items'], 'title', 'woocommerce_product_id' );
+		self::assertSame( $this->products[501]->get_name(), $titles[ (string) $this->products[501]->get_id() ] );
 		$prices = array_column( $this->order_reports[0]['line_items'], 'price', 'woocommerce_product_id' );
 		self::assertEqualsWithDelta( 18.0, $prices[ (string) $this->products[501]->get_id() ], 0.001 );
 		self::assertEqualsWithDelta( 18.0, $prices[ (string) $this->products[502]->get_id() ], 0.001 );
