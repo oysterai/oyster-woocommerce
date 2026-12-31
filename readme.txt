@@ -59,8 +59,8 @@ consent banner, this is the cookie to list. Shoppers who block or clear it simpl
 matched that way.
 
 **Sent to Oyster.** Once an order is paid, the plugin sends it to Oyster so the purchase can
-be attributed: the order id and number, its line items, totals and currency, the billing
-email, and any scan identifiers above. Orders containing none of the products you have synced
+be attributed: the order id and number, its line items (product id, name, SKU, quantity and
+price), totals and currency, the billing email, and any scan identifiers above. Orders containing none of the products you have synced
 to Oyster are not sent at all. Oyster uses the email only to look up a shopper who has
 already scanned with you; it does not create an account from it, and an order it cannot
 attribute is discarded.
