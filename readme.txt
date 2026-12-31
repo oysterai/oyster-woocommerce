@@ -6,7 +6,7 @@ Tested up to: 7.1
 Requires PHP: 8.1
 WC requires at least: 8.0
 WC tested up to: 11.1
-Stable tag: 0.27.0
+Stable tag: 0.27.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,10 +60,10 @@ matched that way.
 
 **Sent to Oyster.** Once an order is paid, the plugin sends it to Oyster so the purchase can
 be attributed: the order id and number, its line items (product id, name, SKU, quantity and
-price), totals and currency, the billing email, and any scan identifiers above. Orders containing none of the products you have synced
-to Oyster are not sent at all. Oyster uses the email only to look up a shopper who has
-already scanned with you; it does not create an account from it, and an order it cannot
-attribute is discarded.
+price), totals and currency, the billing email, and any scan identifiers above. Orders
+containing none of the products you have synced to Oyster are not sent at all. Oyster uses
+the email only to look up a shopper who has already scanned with you; it does not create an
+account from it, and an order it cannot attribute is discarded.
 
 **Not customer data.** Your Oyster vendor connection settings (business name, widget keys,
 storefront URL) are store configuration and aren't part of export or erase requests.
@@ -126,6 +126,10 @@ internet, which a local or password-protected staging site usually is not. The
 Connect screen shows when the last event arrived.
 
 == Changelog ==
+
+= 0.27.1 =
+* Orders reported to Oyster include each item's product name, so your Oyster dashboard
+  can name products you haven't synced.
 
 = 0.27.0 =
 * **Rotate connection key.** The Connection screen has a Rotate connection key button.
