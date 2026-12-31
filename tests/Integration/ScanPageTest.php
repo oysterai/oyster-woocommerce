@@ -277,7 +277,9 @@ final class ScanPageTest extends WP_UnitTestCase {
 		$this->go_to( (string) get_permalink( $id ) );
 		$this->assertArrayNotHasKey( 'noindex', apply_filters( 'wp_robots', array() ) );
 
-		$this->assertSame( array(), apply_filters( 'wp_sitemaps_posts_query_args', array(), 'page' ) );
+		// WooCommerce leaves its own pages out of the sitemap, so the list need not be empty.
+		$sitemap = apply_filters( 'wp_sitemaps_posts_query_args', array(), 'page' );
+		$this->assertNotContains( $id, $sitemap['post__not_in'] ?? array() );
 
 		$this->go_to( home_url( '/?s=analysis' ) );
 		$this->assertContains( $id, wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );

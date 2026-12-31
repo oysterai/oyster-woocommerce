@@ -274,6 +274,7 @@ final class Order_Attribution {
 			$line_items[] = array(
 				'woocommerce_product_id'   => (string) $item->get_product_id(),
 				'woocommerce_variation_id' => $item->get_variation_id() ? (string) $item->get_variation_id() : null,
+				'title'                    => $item->get_name(),
 				'sku'                      => $product ? ( $product->get_sku() ?: null ) : null,
 				'quantity'                 => $quantity,
 				'price'                    => round( (float) $item->get_total() / $quantity, 2 ),
